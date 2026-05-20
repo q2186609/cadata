@@ -1,0 +1,84 @@
+version: "3.8"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - WATCH_CODES=${WATCH_CODES:-000001,600519,600000,601328,601398,000002}
+      - SINA_RATE_LIMIT=${SINA_RATE_LIMIT:-30.0}
+      - TENCENT_RATE_LIMIT=${TENCENT_RATE_LIMIT:-30.0}
+      - AKSHARE_RATE_LIMIT=${AKSHARE_RATE_LIMIT:-3.0}
+      - BAOSTOCK_RATE_LIMIT=${BAOSTOCK_RATE_LIMIT:-1.0}
+      - REALTIME_POLL_INTERVAL=${REALTIME_POLL_INTERVAL:-30}
+      - SECTOR_POLL_INTERVAL=${SECTOR_POLL_INTERVAL:-3600}
+      - MINUTE_POLL_INTERVAL=${MINUTE_POLL_INTERVAL:-300}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - SEARXNG_URL=http://searxng:8080
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - app-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  redis:
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  searxng:
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/searxng/searxng:latest
+    ports:
+      - "${SEARXNG_PORT:-8888}:8080"
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:${SEARXNG_PORT:-8888}
+      - SEARXNG_SETTINGS_FILE=/etc/searxng/settings.yml
+      - SEARXNG_INSTANCE_NAME=astock-searxng
+    restart: unless-stopped
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  redis_data:
