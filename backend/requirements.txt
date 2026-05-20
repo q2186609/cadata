@@ -1,0 +1,19 @@
+fastapi==0.110.0
+uvicorn[standard]==0.27.1
+pydantic==2.6.1
+pydantic-settings>=2.0.0
+python-multipart==0.0.9
+
+# 数据处理
+pandas>=2.0.0
+pyarrow>=14.0.0
+duckdb>=1.0.0
+
+# 缓存
+redis>=5.0.0
+
+# 数据源
+akshare>=1.13.0
+baostock>=0.8.8
+requests>=2.28.0
+httpx>=0.25.0
